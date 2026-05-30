@@ -1,15 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
-import {
-  TrendingUp,
-  MapPin,
-  Database,
-  RefreshCw,
-  Sparkles,
-  Info,
-  Layers,
-  LineChart,
-  HelpCircle
-} from "lucide-react";
+import { Cloud, Check, X, Beaker, MapPin, Scale, ThermometerSun, Banknote, BrainCircuit, FileText, TrendingUp, Database, RefreshCw, Sparkles, Info, Layers, LineChart, HelpCircle } from "lucide-react";
+
+import { RAW_CSV_DATA } from "./data/mandiData";
 import { MandiRecord, FarmerRecord, RegressionModelResult, DecisionChannel } from "./types";
 import { runMultinomialRegression, predictProbabilities } from "./utils/regression";
 
@@ -71,27 +63,41 @@ export default function App() {
   // Target HTML upload input element handle
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Parse Mandi Data on initial mount
+  // Parse Mandi Data on initial mount (Fully local, bulletproof)
   useEffect(() => {
-    async function loadMandiData() {
-      try {
-        const response = await fetch("/api/mandi-records");
-        const data = await response.json();
-        if (data.success && data.records) {
-          setMandiRecords(data.records);
-          
-          const uniqueStates: string[] = Array.from(new Set(data.records.map((r: any) => r.state)));
-          uniqueStates.sort();
-          setStates(uniqueStates);
-          
-          const defaultState = uniqueStates.includes("Uttar Pradesh") ? "Uttar Pradesh" : uniqueStates[0];
-          setSelectedState(defaultState);
-        }
-      } catch (err) {
-        console.error("Failed to load Mandi records:", err);
+    try {
+      const records: MandiRecord[] = [];
+      const lines = RAW_CSV_DATA.trim().split("\n");
+      for (let i = 1; i < lines.length; i++) {
+        const line = lines[i].trim();
+        if (!line) continue;
+        const cells = line.split(",");
+        if (cells.length < 10) continue;
+        records.push({
+          state: cells[0].trim(),
+          district: cells[1].trim(),
+          market: cells[2].trim(),
+          commodity: cells[3].trim(),
+          variety: cells[4].trim(),
+          grade: cells[5].trim(),
+          arrivalDate: cells[6].trim(),
+          minPrice: parseFloat(cells[7]) || 0,
+          maxPrice: parseFloat(cells[8]) || 0,
+          modalPrice: parseFloat(cells[9]) || 0,
+        });
       }
+
+      setMandiRecords(records);
+      
+      const uniqueStates: string[] = Array.from(new Set(records.map((r) => r.state)));
+      uniqueStates.sort();
+      setStates(uniqueStates);
+      
+      const defaultState = uniqueStates.includes("Uttar Pradesh") ? "Uttar Pradesh" : uniqueStates[0];
+      setSelectedState(defaultState);
+    } catch (err) {
+      console.error("Failed to parse local Mandi CSV:", err);
     }
-    loadMandiData();
   }, []);
 
   // Update markets when State changes
