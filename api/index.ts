@@ -72,73 +72,73 @@ const PORT = 3000;
 app.use(express.json());
 
   // API Route: Fetch Mandi Records
-  app.get(["/api/mandi-records", "/mandi-records"], (req, res) => {
+  app.all("*", async (req, res, next) => {
     try {
-      res.json({ success: true, records: mandiRecords });
-    } catch (err: any) {
-      res.status(500).json({ success: false, error: err.message });
-    }
-  });
+      if (req.url.includes("mandi-records")) {
+        return res.json({ success: true, records: mandiRecords });
+      }
+      
+      if (req.url.includes("analyze") && req.method === "POST") {
+        const {
+          commodity,
+          market,
+          state,
+          modalPrice,
+          summaryStats,
+          coefficients
+        } = req.body;
 
-  // API Route: AI-powered Socio-Economic Analysis & Policy Recommendations
-  app.post(["/api/analyze", "/analyze"], async (req, res) => {
-    try {
-      const {
-        commodity,
-        market,
-        state,
-        modalPrice,
-        summaryStats,
-        coefficients
-      } = req.body;
+        let ai;
+        try {
+          ai = getGeminiClient();
+        } catch (keyErr: any) {
+          return res.status(400).json({
+            success: false,
+            error: "API Key Not Found",
+            message: "Please configure your GEMINI_API_KEY inside the secrets panel."
+          });
+        }
 
-      let ai;
-      try {
-        ai = getGeminiClient();
-      } catch (keyErr: any) {
-        return res.status(400).json({
-          success: false,
-          error: "API Key Not Found",
-          message: "Please configure your GEMINI_API_KEY inside the secrets panel."
+        const promptText = `
+          You are an advanced agricultural economist and development policy advisor specializing in South Asian agri-supply chains.
+          Your task is to analyze the results of a Multinomial Logistic Regression model fit on a cohort of farmers determining where they sell their produce.
+          
+          CONTEXT:
+          Crop Market Focus: ${commodity} in ${market}, ${state} (APMC Mandi reference modal price: INR ${modalPrice}/quintal).
+          
+          REGRESSION RESULTS SUMMARY:
+          - Reference Channel: APMC Mandi
+          - Sample Size: ${summaryStats.sampleSize} farmers
+          - McFadden's Pseudo R²: ${summaryStats.pseudoR2.toFixed(3)}
+          - AIC: ${summaryStats.aic.toFixed(1)}
+          
+          COEFFICIENTS & ODDS RATIOS:
+          ${JSON.stringify(coefficients, null, 2)}
+          
+          The coefficients translate to the log-odds of a farmer choosing 'Private Trader' (Farmgate Pick-up) or 'FPO' (Farmer Producer Organization) instead of the traditional 'APMC Mandi'.
+          
+          Please generate a comprehensive, highly engaging Research & Policy Brief (around 400-600 words) containing:
+          1. Executive Review: A clear, plain-language breakdown of which factors (Distance, Crop Perishability, Price Differential, Scale of Production) are the most significant predictors (p < 0.05).
+          2. Economics & Odds Ratio Interpretation: Provide a profound, qualitative explaining of the computed Odds Ratios (OR). For example, explain how the OR of Distance shows that farmgate collection by private traders becomes highly favored over Mandi as distance increases, or how FPOs serve bulk contracts for larger scale producers.
+          3. Structural Bottleneck Analysis: Connect the data back to real-world structural challenges, such as cold chain storage, transportation distress, volume thresholds, and FPO capitalization.
+          4. Strategic Policy Interventions: Concrete recommendations for agricultural ministries, cooperative leaders, or development agencies to optimize market efficiency, strengthen FPOs, and protect marginal farmers.
+
+          Format your final response in luxurious, beautifully readable Markdown with clean sub-headings, key metric highlights, and bullet points. Do not include engineering labels, folder structures, or console logging notes. Speak with professional, academic poise.
+        `;
+
+        const response = await ai.models.generateContent({
+          model: "gemini-2.5-flash",
+          contents: promptText,
         });
+
+        return res.json({ success: true, analysis: response.text });
       }
 
-      const promptText = `
-        You are an advanced agricultural economist and development policy advisor specializing in South Asian agri-supply chains.
-        Your task is to analyze the results of a Multinomial Logistic Regression model fit on a cohort of farmers determining where they sell their produce.
-        
-        CONTEXT:
-        Crop Market Focus: ${commodity} in ${market}, ${state} (APMC Mandi reference modal price: INR ${modalPrice}/quintal).
-        
-        REGRESSION RESULTS SUMMARY:
-        - Reference Channel: APMC Mandi
-        - Sample Size: ${summaryStats.sampleSize} farmers
-        - McFadden's Pseudo R²: ${summaryStats.pseudoR2.toFixed(3)}
-        - AIC: ${summaryStats.aic.toFixed(1)}
-        
-        COEFFICIENTS & ODDS RATIOS:
-        ${JSON.stringify(coefficients, null, 2)}
-        
-        The coefficients translate to the log-odds of a farmer choosing 'Private Trader' (Farmgate Pick-up) or 'FPO' (Farmer Producer Organization) instead of the traditional 'APMC Mandi'.
-        
-        Please generate a comprehensive, highly engaging Research & Policy Brief (around 400-600 words) containing:
-        1. Executive Review: A clear, plain-language breakdown of which factors (Distance, Crop Perishability, Price Differential, Scale of Production) are the most significant predictors (p < 0.05).
-        2. Economics & Odds Ratio Interpretation: Provide a profound, qualitative explaining of the computed Odds Ratios (OR). For example, explain how the OR of Distance shows that farmgate collection by private traders becomes highly favored over Mandi as distance increases, or how FPOs serve bulk contracts for larger scale producers.
-        3. Structural Bottleneck Analysis: Connect the data back to real-world structural challenges, such as cold chain storage, transportation distress, volume thresholds, and FPO capitalization.
-        4. Strategic Policy Interventions: Concrete recommendations for agricultural ministries, cooperative leaders, or development agencies to optimize market efficiency, strengthen FPOs, and protect marginal farmers.
-
-        Format your final response in luxurious, beautifully readable Markdown with clean sub-headings, key metric highlights, and bullet points. Do not include engineering labels, folder structures, or console logging notes. Speak with professional, academic poise.
-      `;
-
-      const response = await ai.models.generateContent({
-        model: "gemini-2.5-flash",
-        contents: promptText,
-      });
-
-      res.json({ success: true, analysis: response.text });
+      // If it reaches here, let it pass to Vite middleware or production static handler
+      next();
     } catch (err: any) {
-      console.error("Gemini analysis error:", err);
-      res.status(500).json({ success: false, error: err.message || "An unexpected error occurred during AI analysis." });
+      console.error("API error:", err);
+      res.status(500).json({ success: false, error: err.message || "An unexpected error occurred." });
     }
   });
 
