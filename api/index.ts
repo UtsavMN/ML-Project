@@ -3,7 +3,7 @@ import path from "path";
 import { createServer as createViteServer } from "vite";
 import { GoogleGenAI } from "@google/genai";
 import dotenv from "dotenv";
-import { RAW_CSV_DATA } from "./src/data/mandiData.js";
+import { RAW_CSV_DATA } from "../src/data/mandiData.js";
 
 dotenv.config();
 
@@ -148,6 +148,7 @@ if (process.env.NODE_ENV !== "production" && !process.env.VERCEL) {
   createViteServer({
     server: { middlewareMode: true },
     appType: "spa",
+    root: path.resolve(process.cwd(), "..") // Point Vite back to root
   }).then((vite) => {
     app.use(vite.middlewares);
     app.listen(PORT, "0.0.0.0", () => {
@@ -158,7 +159,7 @@ if (process.env.NODE_ENV !== "production" && !process.env.VERCEL) {
   });
 } else if (!process.env.VERCEL) {
   // Local production mode
-  const distPath = path.join(process.cwd(), "dist");
+  const distPath = path.join(process.cwd(), "..", "dist");
   app.use(express.static(distPath));
   app.get("*", (req, res) => {
     res.sendFile(path.join(distPath, "index.html"));
