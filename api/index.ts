@@ -72,7 +72,7 @@ const PORT = 3000;
 app.use(express.json());
 
   // API Route: Fetch Mandi Records
-  app.get("/api/mandi-records", (req, res) => {
+  app.get(["/api/mandi-records", "/mandi-records"], (req, res) => {
     try {
       res.json({ success: true, records: mandiRecords });
     } catch (err: any) {
@@ -81,7 +81,7 @@ app.use(express.json());
   });
 
   // API Route: AI-powered Socio-Economic Analysis & Policy Recommendations
-  app.post("/api/analyze", async (req, res) => {
+  app.post(["/api/analyze", "/analyze"], async (req, res) => {
     try {
       const {
         commodity,
@@ -148,7 +148,7 @@ if (process.env.NODE_ENV !== "production" && !process.env.VERCEL) {
   createViteServer({
     server: { middlewareMode: true },
     appType: "spa",
-    root: path.resolve(process.cwd(), "..") // Point Vite back to root
+    root: process.cwd() // Point Vite to project root
   }).then((vite) => {
     app.use(vite.middlewares);
     app.listen(PORT, "0.0.0.0", () => {
@@ -159,7 +159,7 @@ if (process.env.NODE_ENV !== "production" && !process.env.VERCEL) {
   });
 } else if (!process.env.VERCEL) {
   // Local production mode
-  const distPath = path.join(process.cwd(), "..", "dist");
+  const distPath = path.join(process.cwd(), "dist");
   app.use(express.static(distPath));
   app.get("*", (req, res) => {
     res.sendFile(path.join(distPath, "index.html"));
