@@ -66,11 +66,10 @@ try {
   console.error("Error parsing Mandi CSV:", err);
 }
 
-async function startServer() {
-  const app = express();
-  const PORT = 3000;
+const app = express();
+const PORT = 3000;
 
-  app.use(express.json());
+app.use(express.json());
 
   // API Route: Fetch Mandi Records
   app.get("/api/mandi-records", (req, res) => {
@@ -143,26 +142,31 @@ async function startServer() {
     }
   });
 
-  // Serve static UI assets and handle Dev/Prod proxying
-  if (process.env.NODE_ENV !== "production") {
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: "spa",
-    });
+// Serve static UI assets and handle Dev/Prod proxying
+if (process.env.NODE_ENV !== "production" && !process.env.VERCEL) {
+  // Local development with Vite middleware
+  createViteServer({
+    server: { middlewareMode: true },
+    appType: "spa",
+  }).then((vite) => {
     app.use(vite.middlewares);
-  } else {
-    const distPath = path.join(process.cwd(), "dist");
-    app.use(express.static(distPath));
-    app.get("*", (req, res) => {
-      res.sendFile(path.join(distPath, "index.html"));
+    app.listen(PORT, "0.0.0.0", () => {
+      console.log(`Development server running on port ${PORT}`);
     });
-  }
-
+  }).catch((err) => {
+    console.error("Failed to start Vite server:", err);
+  });
+} else if (!process.env.VERCEL) {
+  // Local production mode
+  const distPath = path.join(process.cwd(), "dist");
+  app.use(express.static(distPath));
+  app.get("*", (req, res) => {
+    res.sendFile(path.join(distPath, "index.html"));
+  });
   app.listen(PORT, "0.0.0.0", () => {
-    console.log(`Server running on port ${PORT}`);
+    console.log(`Production server running on port ${PORT}`);
   });
 }
 
-startServer().catch((err) => {
-  console.error("Failed to start server:", err);
-});
+// Export for Vercel Serverless
+export default app;
