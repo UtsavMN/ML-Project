@@ -1,0 +1,6 @@
+{
+  "name": "Agricultural Supply Chain Analyst",
+  "description": "An interactive decision-science sandbox that applies Multinomial Logistic Regression to forecast agricultural marketing channel choices (APMC Mandi vs. Private Traders vs. FPOs) based on distance, perishability, price differential, and production scale.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
